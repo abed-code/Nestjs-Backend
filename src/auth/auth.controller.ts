@@ -58,7 +58,7 @@ export class AuthController {
     res.cookie('access_token', access_token, {
       httpOnly: true,
       secure: this.isProduction(),
-      maxAge: 1000 * 60 * 5, // 5 minutes
+      maxAge: 1000 * 60 * 30, // 30 minutes
       sameSite: this.isProduction() ? 'strict' : 'lax',
       path: '/',
     });

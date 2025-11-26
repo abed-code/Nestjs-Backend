@@ -5,9 +5,11 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Model } from 'src/models/entities/model.entity';
 
 @Entity()
 export class Project {
@@ -17,12 +19,18 @@ export class Project {
   @Column()
   name: string;
 
+  @Column({ unique: true })
+  slug: string;
+
   @Column()
   userId: string;
 
   @ManyToOne(() => User, (user) => user.projects)
   @JoinColumn({ name: 'userId' })
   user: User;
+
+  @OneToMany(() => Model, (model) => model.project)
+  models: Model[];
 
   @CreateDateColumn()
   createdAt: Date;

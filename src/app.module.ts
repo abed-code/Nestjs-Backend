@@ -8,6 +8,7 @@ import { APP_PIPE } from '@nestjs/core';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AuthModule } from './auth/auth.module';
 import { ProjectModule } from './project/project.module';
+import { ModelsModule } from './models/models.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ProjectModule } from './project/project.module';
     }),
     AuthModule,
     ProjectModule,
+    ModelsModule,
   ],
   controllers: [AppController],
   providers: [

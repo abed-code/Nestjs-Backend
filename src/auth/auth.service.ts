@@ -56,33 +56,6 @@ export class AuthService {
     return { access_token, refresh_token };
   }
 
-  async createOrUpdateRefreshToken(
-    userId: string,
-    refreshToken: string,
-    userAgent: string,
-  ) {
-    const refreshTokenEntity = await this.refreshTokenRepository.findOne({
-      where: { user: { id: userId }, userAgent },
-    });
-
-    const hashedRefreshToken = await argon2.hash(refreshToken);
-
-    if (refreshTokenEntity) {
-      refreshTokenEntity.hashedToken = hashedRefreshToken;
-      refreshTokenEntity.expiresAt = addDays(new Date(), 7);
-      return this.refreshTokenRepository.save(refreshTokenEntity);
-    } else {
-      const newRefreshTokenEntity = this.refreshTokenRepository.create({
-        hashedToken: hashedRefreshToken,
-        user: { id: userId },
-        expiresAt: addDays(new Date(), 7),
-        userAgent,
-      });
-
-      return this.refreshTokenRepository.save(newRefreshTokenEntity);
-    }
-  }
-
   async validateRefreshToken(
     userId: string,
     refreshToken: string,
@@ -127,30 +100,47 @@ export class AuthService {
     const [access_token, refresh_token] = await Promise.all([
       this.jwtService.signAsync(payload),
       this.jwtService.signAsync(payload, {
-        secret: this.configService.get<string>('JWT_SECRET') as string,
+        secret: this.configService.get<string>('REFRESH_JWT_SECRET') as string,
         expiresIn: this.configService.get('REFRESH_JWT_EXPIRES_IN'),
       }),
     ]);
 
-    const refreshTokenEntity = await this.refreshTokenRepository.findOne({
-      where: { user, userAgent },
-    });
-
-    if (!refreshTokenEntity) {
-      throw new UnauthorizedException('Refresh token not found');
-    }
-
-    refreshTokenEntity.hashedToken = await argon2.hash(refresh_token);
-    refreshTokenEntity.expiresAt = addDays(new Date(), 7);
-    this.refreshTokenRepository.save(refreshTokenEntity);
+    this.createOrUpdateRefreshToken(user.id, refresh_token, userAgent);
 
     return { access_token, refresh_token };
   }
 
   logout(userId: string, userAgent: string) {
     return this.refreshTokenRepository.update(
-      { user: { id: userId }, userAgent },
+      { user: { id: userId }, userAgent, revokedAt: IsNull() },
       { revokedAt: new Date() },
     );
+  }
+
+  private async createOrUpdateRefreshToken(
+    userId: string,
+    refreshToken: string,
+    userAgent: string,
+  ) {
+    const refreshTokenEntity = await this.refreshTokenRepository.findOne({
+      where: { user: { id: userId }, userAgent, revokedAt: IsNull() },
+    });
+
+    const hashedRefreshToken = await argon2.hash(refreshToken);
+
+    if (refreshTokenEntity) {
+      refreshTokenEntity.hashedToken = hashedRefreshToken;
+      refreshTokenEntity.expiresAt = addDays(new Date(), 7);
+      return this.refreshTokenRepository.save(refreshTokenEntity);
+    } else {
+      const newRefreshTokenEntity = this.refreshTokenRepository.create({
+        hashedToken: hashedRefreshToken,
+        user: { id: userId },
+        expiresAt: addDays(new Date(), 7),
+        userAgent,
+      });
+
+      return this.refreshTokenRepository.save(newRefreshTokenEntity);
+    }
   }
 }
